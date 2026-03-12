@@ -13,12 +13,19 @@ data class QuizUiState(
     val selectedIndex: Int? = null,
     val score: Int = 0,
     val isFinished: Boolean = false,
+
+    // Requisitos segunda parte
+    val lives: Int = 3,
     val showFeedback: Boolean = false,
-    val isAnswerCorrect: Boolean? = null
+    val isAnswerCorrect: Boolean? = null,
+    val feedbackMessage: String? = null
 ) {
     val currentQuestion: Question?
         get() = questions.getOrNull(currentIndex)
 
     val isLastQuestion: Boolean
         get() = currentIndex == questions.lastIndex
+
+    val progressPercent: Int
+        get() = if (questions.isEmpty()) 0 else ((currentIndex + 1) * 100) / questions.size
 }

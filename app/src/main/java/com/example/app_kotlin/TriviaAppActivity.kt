@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,15 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -45,6 +42,7 @@ class TriviaAppActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
         setContent {
             AppkotlinTheme {
                 val viewModel: QuizViewModel = viewModel()
@@ -55,14 +53,14 @@ class TriviaAppActivity : ComponentActivity() {
                         TopAppBar(
                             title = {
                                 Text(
-                                    "Trivia App",
+                                    text = "Trivia App",
                                     color = Color.White
                                 )
                             },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Default.ArrowBack,
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "Volver",
                                         tint = Color.White
                                     )
@@ -76,19 +74,22 @@ class TriviaAppActivity : ComponentActivity() {
                 ) { innerPadding ->
                     Box(
                         modifier = Modifier
-                            .padding(innerPadding)
                             .fillMaxSize()
+                            .padding(innerPadding)
                     ) {
                         if (state.isFinished) {
                             FinishedScreen(
                                 score = state.score,
-                                total = state.questions.size * 100
+                                total = state.questions.size * 100,
+                                lives = state.lives,
+                                onRestart = viewModel::restartQuiz
                             )
                         } else {
                             QuestionScreen(
                                 state = state,
-                                onSelectedOption = viewModel::onSelectedOption,
-                                onConfirm = viewModel::onConfirmAnswer
+                                feedbackMessage = if (state.showFeedback) state.feedbackMessage else null,
+                                onOptionSelected = viewModel::onSelectedOption,
+                                onConfirmClick = viewModel::onConfirmAnswer
                             )
                         }
                     }
@@ -101,80 +102,101 @@ class TriviaAppActivity : ComponentActivity() {
 @Composable
 fun QuestionScreen(
     state: QuizUiState,
-    onSelectedOption: (Int) -> Unit,
-    onConfirm: () -> Unit,
+    feedbackMessage: String?,
+    onOptionSelected: (Int) -> Unit,
+    onConfirmClick: () -> Unit
 ) {
-    val q = state.currentQuestion ?: return
-
-    val buttonText = if (state.showFeedback && state.isLastQuestion) {
-        "Ver resultados"
-    } else {
-        "Confirmar"
-    }
+    val question = state.currentQuestion ?: return
+    val hearts = "❤️".repeat(state.lives)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = "Pregunta ${state.currentIndex + 1} de ${state.questions.size}",
-            style = MaterialTheme.typography.titleMedium
-        )
+        Column {
+            Text(
+                text = "Pregunta ${state.currentIndex + 1} de ${state.questions.size}",
+                style = MaterialTheme.typography.titleMedium
+            )
 
-        Text(
-            text = q.title,
-            style = MaterialTheme.typography.headlineSmall
-        )
+            Spacer(modifier = Modifier.height(20.dp))
 
-        q.options.forEachIndexed { index, option ->
-            val isSelected = state.selectedIndex == index
+            Text(
+                text = question.title,
+                style = MaterialTheme.typography.headlineSmall
+            )
 
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !state.showFeedback) {
-                        onSelectedOption(index)
-                    },
-                elevation = CardDefaults.elevatedCardElevation(
-                    defaultElevation = if (isSelected) 14.dp else 1.dp
-                )
-            ) {
+            Spacer(modifier = Modifier.height(24.dp))
+
+            question.options.forEachIndexed { index, option ->
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
-                        selected = isSelected,
-                        onClick = {
-                            if (!state.showFeedback) {
-                                onSelectedOption(index)
-                            }
-                        }
+                        selected = state.selectedIndex == index,
+                        onClick = { onOptionSelected(index) }
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+
                     Text(
                         text = option,
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            if (feedbackMessage != null) {
+                Text(
+                    text = feedbackMessage,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (feedbackMessage.contains("Correcto")) {
+                        Color(0xFF2E7D32)
+                    } else {
+                        Color(0xFFC62828)
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+
+            Button(
+                onClick = onConfirmClick,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = state.selectedIndex != null || state.showFeedback
+            ) {
+                Text(
+                    text = if (state.showFeedback) "Siguiente" else "Confirmar",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
         }
 
-        if (state.showFeedback) {
+        Column {
             Text(
-                text = if (state.isAnswerCorrect == true) "✅ Correcto" else "❌ Incorrecto",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (state.isAnswerCorrect == true) Color(0xFF2E7D32) else Color(0xFFC62828)
+                text = hearts,
+                style = MaterialTheme.typography.headlineMedium,
+                color = if (state.lives == 1) Color(0xFFC62828) else Color.Unspecified
             )
-        }
 
-        Button(
-            onClick = onConfirm,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(buttonText)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "📊 ${state.progressPercent}%",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = { state.progressPercent / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -182,7 +204,9 @@ fun QuestionScreen(
 @Composable
 fun FinishedScreen(
     score: Int,
-    total: Int
+    total: Int,
+    lives: Int,
+    onRestart: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -196,11 +220,24 @@ fun FinishedScreen(
             style = MaterialTheme.typography.headlineMedium
         )
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Text(
             text = "Tu puntaje: $score / $total",
             style = MaterialTheme.typography.titleLarge
         )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Vidas restantes: $lives",
+            style = MaterialTheme.typography.bodyLarge
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(onClick = onRestart) {
+            Text(text = "Reintentar Quiz")
+        }
     }
 }

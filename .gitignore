@@ -27,3 +27,19 @@ replay_pid*
 .kotlin/
 
 no-subir.md
+
+# Android / IntelliJ / Gradle
+.gradle/
+.idea/
+local.properties
+*.iml
+/build
+/app/build
+
+# Keystore / signing
+*.jks
+*.keystore
+
+# OS files
+.DS_Store
+Thumbs.db

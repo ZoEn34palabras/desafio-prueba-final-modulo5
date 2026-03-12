@@ -29,32 +29,45 @@ class QuizViewModel : ViewModel() {
 
         if (current.isFinished) return
 
-        // First click: evaluate answer and show feedback
+        // Primer click: revisar respuesta y mostrar feedback
         if (!current.showFeedback) {
             val selected = current.selectedIndex ?: return
             val currentQuestion = current.currentQuestion ?: return
 
             val isCorrect = selected == currentQuestion.correctIndex
             val newScore = if (isCorrect) current.score + 100 else current.score
+            val newLives = if (isCorrect) current.lives else current.lives - 1
+            val finishedByLives = newLives <= 0
 
             _uiState.value = current.copy(
                 score = newScore,
+                lives = newLives,
                 showFeedback = true,
-                isAnswerCorrect = isCorrect
+                isAnswerCorrect = isCorrect,
+                feedbackMessage = if (isCorrect) "✔ Correcto" else "❌ Incorrecto",
+                isFinished = finishedByLives
             )
             return
         }
 
-        // Second click: move to next question or finish
+        // Segundo click: avanzar o terminar
         val nextIndex = current.currentIndex + 1
-        val finished = nextIndex >= current.questions.size
+        val finishedByQuestions = nextIndex >= current.questions.size
 
         _uiState.value = current.copy(
             currentIndex = nextIndex,
             selectedIndex = null,
-            isFinished = finished,
+            isFinished = finishedByQuestions,
             showFeedback = false,
-            isAnswerCorrect = null
+            isAnswerCorrect = null,
+            feedbackMessage = null
+        )
+    }
+
+    fun restartQuiz() {
+        _uiState.value = QuizUiState(
+            questions = seedQuestions(),
+            feedbackMessage = null
         )
     }
 
@@ -95,6 +108,60 @@ class QuizViewModel : ViewModel() {
                 title = "¿Cuál de estas opciones permite observar estado en Compose?",
                 options = listOf("remember", "collect", "launch", "Bundle"),
                 correctIndex = 0
+            ),
+            Question(
+                id = 7,
+                title = "¿Qué contenedor se usa para apilar elementos verticalmente en Compose?",
+                options = listOf("Row", "Column", "Box", "Stack"),
+                correctIndex = 1
+            ),
+            Question(
+                id = 8,
+                title = "¿Qué función recuerda un valor entre recomposiciones?",
+                options = listOf("remember", "mutableList", "launch", "saveState"),
+                correctIndex = 0
+            ),
+            Question(
+                id = 9,
+                title = "¿Qué componente permite una barra superior en Material 3?",
+                options = listOf("TopAppBar", "HeaderBar", "ActionBar", "TitleBar"),
+                correctIndex = 0
+            ),
+            Question(
+                id = 10,
+                title = "¿Qué componente de Compose se usa para un botón de selección única?",
+                options = listOf("Checkbox", "RadioButton", "Switch", "Slider"),
+                correctIndex = 1
+            ),
+            Question(
+                id = 11,
+                title = "¿Qué palabra clave define una clase de datos en Kotlin?",
+                options = listOf("model", "class", "data", "entity"),
+                correctIndex = 2
+            ),
+            Question(
+                id = 12,
+                title = "¿Qué función de Kotlin se usa para obtener un elemento por índice seguro?",
+                options = listOf("getAt", "find", "getOrNull", "safeGet"),
+                correctIndex = 2
+            ),
+            Question(
+                id = 13,
+                title = "¿Qué componente se usa para diseño libre superpuesto en Compose?",
+                options = listOf("Column", "LazyColumn", "Box", "Row"),
+                correctIndex = 2
+            ),
+            Question(
+                id = 14,
+                title = "¿Qué objeto administra estado UI en arquitectura MVVM?",
+                options = listOf("Repository", "Service", "ViewModel", "Intent"),
+                correctIndex = 2
+            ),
+            Question(
+                id = 15,
+                title = "¿Qué flujo observable estás usando en este proyecto?",
+                options = listOf("LiveData", "StateFlow", "SharedPrefs", "BundleFlow"),
+                correctIndex = 1
             )
         )
     }
